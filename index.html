@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="運賃計算">
+<link rel="manifest" href="manifest.json">
+<title>重機回送運賃計算</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif;
+  background: #f5f5f7;
+  color: #1d1d1f;
+  min-height: 100vh;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.header {
+  background: linear-gradient(135deg, #1a73e8, #0d47a1);
+  color: white;
+  padding: 16px 20px;
+  padding-top: calc(16px + env(safe-area-inset-top));
+  text-align: center;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+}
+.header h1 { font-size: 18px; font-weight: 700; }
+.header .sub { font-size: 12px; opacity: 0.85; margin-top: 2px; }
+.container { padding: 16px; max-width: 500px; margin: 0 auto; }
+
+/* Settings panel */
+.settings-btn {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: rgba(255,255,255,0.2);
+  border: none;
+  color: white;
+  font-size: 20px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.settings-panel {
+  display: none;
+  background: white;
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+.settings-panel.show { display: block; }
+.settings-panel label { font-size: 13px; color: #666; display: block; margin-bottom: 4px; }
+.settings-panel input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+.settings-panel .save-btn {
+  background: #1a73e8;
+  color: white;
+  border: none;
+  padding: 10px;
+  border-radius: 8px;
+  width: 100%;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Card */
+.card {
+  background: white;
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 12px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+}
+.card-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #666;
+  margin-bottom: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* Input fields */
+.input-group { margin-bottom: 12px; position: relative; }
+.input-group label {
+  display: block;
+  font-size: 12px;
+  color: #888;
+  margin-bottom: 4px;
+  font-weight: 500;
+}
+.input-group input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 2px solid #e8e8ed;
+  border-radius: 10px;
+  font-size: 16px;
+  outline: none;
+  transition: border-color 0.2s;
+  -webkit-appearance: none;
+}
+.input-group input:focus { border-color: #1a73e8; }
+.input-icon {
+  position: absolute;
+  left: 12px;
+  top: 34px;
+  font-size: 16px;
+}
+.input-group.with-icon input { padding-left: 36px; }
+
+/* Tonnage selector */
+.ton-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.ton-btn {
+  padding: 14px 8px;
+  border: 2px solid #e8e8ed;
+  border-radius: 10px;
+  background: white;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: center;
+  -webkit-tap-highlight-color: transparent;
+}
+.ton-btn.active {
+  border-color: #1a73e8;
+  background: #e8f0fe;
+  color: #1a73e8;
+}
+
+/* Calculate button */
+.calc-btn {
+  width: 100%;
+  padding: 16px;
+  background: linear-gradient(135deg, #1a73e8, #0d47a1);
+  color: white;
+  border: none;
+  border-radius: 12px;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+  margin-top: 4px;
+  transition: opacity 0.2s;
+  -webkit-tap-highlight-color: transparent;
+}
+.calc-btn:disabled { opacity: 0.5; }
+.calc-btn:active { opacity: 0.8; }
+
+/* Result */
+.result-card {
+  display: none;
+  background: linear-gradient(135deg, #1a73e8, #0d47a1);
+  color: white;
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 12px;
+  text-align: center;
+  box-shadow: 0 4px 12px rgba(26,115,232,0.3);
+}
+.result-card.show { display: block; }
+.result-distance {
+  font-size: 14px;
+  opacity: 0.85;
+  margin-bottom: 4px;
+}
+.result-distance span {
+  font-size: 28px;
+  font-weight: 800;
+  opacity: 1;
+}
+.result-fare {
+  font-size: 14px;
+  opacity: 0.85;
+  margin-top: 12px;
+}
+.result-fare span {
+  font-size: 42px;
+  font-weight: 800;
+  opacity: 1;
+}
+.result-detail {
+  font-size: 12px;
+  opacity: 0.7;
+  margin-top: 8px;
+}
+
+/* Map */
+#map {
+  width: 100%;
+  height: 200px;
+  border-radius: 12px;
+  margin-top: 12px;
+  display: none;
+}
+#map.show { display: block; }
+
+/* Loading */
+.loading {
+  display: none;
+  text-align: center;
+  padding: 20px;
+}
+.loading.show { display: block; }
+.spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid #e8e8ed;
+  border-top-color: #1a73e8;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin: 0 auto 8px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Error */
+.error-msg {
+  display: none;
+  background: #fce8e6;
+  color: #c5221f;
+  padding: 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  margin-bottom: 12px;
+  text-align: center;
+}
+.error-msg.show { display: block; }
+
+/* Swap button */
+.swap-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid #e8e8ed;
+  border-radius: 50%;
+  background: white;
+  margin: -4px auto 8px;
+  cursor: pointer;
+  font-size: 16px;
+  color: #666;
+}
+
+/* Equipment search */
+.equip-search-input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 2px solid #e8e8ed;
+  border-radius: 10px;
+  font-size: 16px;
+  outline: none;
+  transition: border-color 0.2s;
+  -webkit-appearance: none;
+}
+.equip-search-input:focus { border-color: #1a73e8; }
+.equip-results {
+  max-height: 200px;
+  overflow-y: auto;
+  margin-top: 8px;
+  display: none;
+}
+.equip-results.show { display: block; }
+.equip-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid #e8e8ed;
+  border-radius: 8px;
+  margin-bottom: 4px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s;
+}
+.equip-item:active { background: #e8f0fe; }
+.equip-item-name { font-size: 14px; font-weight: 600; }
+.equip-item-detail { font-size: 12px; color: #888; }
+.equip-item-weight {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1a73e8;
+  white-space: nowrap;
+  margin-left: 8px;
+}
+.equip-selected {
+  display: none;
+  background: #e8f0fe;
+  border: 2px solid #1a73e8;
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-top: 8px;
+  font-size: 14px;
+  color: #1a73e8;
+  font-weight: 600;
+  text-align: center;
+}
+.equip-selected.show { display: block; }
+.equip-selected .clear-btn {
+  background: none;
+  border: none;
+  color: #c5221f;
+  font-size: 12px;
+  margin-left: 8px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.equip-or {
+  text-align: center;
+  font-size: 12px;
+  color: #999;
+  margin: 8px 0 4px;
+}
+.weight-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.weight-input-row input {
+  flex: 1;
+  padding: 10px 12px;
+  border: 2px solid #e8e8ed;
+  border-radius: 10px;
+  font-size: 16px;
+  outline: none;
+  -webkit-appearance: none;
+}
+.weight-input-row input:focus { border-color: #1a73e8; }
+.weight-input-row span { font-size: 14px; color: #666; font-weight: 600; }
+.weight-input-row button {
+  padding: 10px 16px;
+  background: #1a73e8;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+</style>
+</head>
+<body>
+
+<div class="header" style="position: relative;">
+  <h1>重機回送 運賃計算</h1>
+  <div class="sub">富士重機運送</div>
+  <button class="settings-btn" onclick="toggleSettings()">&#9881;</button>
+</div>
+
+<div class="container">
+  <!-- Settings -->
+  <div class="settings-panel" id="settingsPanel">
+    <div class="card-title">Google Maps API設定</div>
+    <label>APIキー</label>
+    <input type="text" id="apiKeyInput" placeholder="APIキーを入力">
+    <button class="save-btn" onclick="saveApiKey()">保存して読み込む</button>
+    <p style="font-size:11px; color:#999; margin-top:8px;">
+      ※ Google Cloud ConsoleでMaps JavaScript API、Places API、Distance Matrix APIを有効にしてください
+    </p>
+  </div>
+
+  <!-- Error -->
+  <div class="error-msg" id="errorMsg"></div>
+
+  <!-- Result -->
+  <div class="result-card" id="resultCard">
+    <div class="result-distance">距離: <span id="resultDistance">--</span> km</div>
+    <div class="result-fare">運賃: <span id="resultFare">--</span></div>
+    <div class="result-detail" id="resultDetail"></div>
+  </div>
+
+  <!-- Route inputs -->
+  <div class="card">
+    <div class="card-title">ルート</div>
+    <div class="input-group">
+      <label>出発地</label>
+      <input type="text" id="origin" placeholder="住所・地名を入力" autocomplete="off">
+    </div>
+    <button class="swap-btn" onclick="swapLocations()" title="入れ替え">&#8645;</button>
+    <div class="input-group">
+      <label>目的地</label>
+      <input type="text" id="destination" placeholder="住所・地名を入力" autocomplete="off">
+    </div>
+  </div>
+
+  <!-- Equipment search -->
+  <div class="card">
+    <div class="card-title">重機検索（トン数がわからない時）</div>
+    <input type="text" class="equip-search-input" id="equipSearch" placeholder="機種名・種類を入力（例: PC200, 高所作業車, 発電機）" autocomplete="off" oninput="searchEquip(this.value)">
+    <div class="equip-results" id="equipResults"></div>
+    <div class="equip-selected" id="equipSelected"></div>
+    <div class="equip-or">または 重量を直接入力</div>
+    <div class="weight-input-row">
+      <input type="number" id="weightInput" placeholder="重量" step="0.1" min="0">
+      <span>t</span>
+      <button onclick="applyWeight()">判定</button>
+    </div>
+  </div>
+
+  <!-- Tonnage -->
+  <div class="card">
+    <div class="card-title">トン数</div>
+    <div class="ton-grid">
+      <button class="ton-btn" data-ton="4" onclick="selectTon(this)">4t</button>
+      <button class="ton-btn" data-ton="6" onclick="selectTon(this)">6t</button>
+      <button class="ton-btn" data-ton="10" onclick="selectTon(this)">10t</button>
+      <button class="ton-btn" data-ton="15" onclick="selectTon(this)">15t</button>
+      <button class="ton-btn active" data-ton="20" onclick="selectTon(this)">20t</button>
+      <button class="ton-btn" data-ton="30" onclick="selectTon(this)">30t</button>
+    </div>
+  </div>
+
+  <!-- Calculate -->
+  <button class="calc-btn" id="calcBtn" onclick="calculate()">運賃を計算する</button>
+
+  <!-- Loading -->
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <div style="font-size:14px; color:#666;">計算中...</div>
+  </div>
+
+  <!-- Map -->
+  <div class="card" id="mapCard" style="display:none;">
+    <div class="card-title">ルート</div>
+    <div id="map"></div>
+  </div>
+</div>
+
+<script>
+// ===== 運賃表データ =====
+const FARE_TABLE = {
+  distances: [10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100],
+  tonnages: [4, 6, 10, 15, 20, 30],
+  fares: {
+    10:  [8500, 9000, 10000, 12000, 20000, 30000],
+    15:  [9500, 10500, 11500, 14000, 23000, 35000],
+    20:  [10500, 11500, 13000, 16000, 26000, 40000],
+    25:  [11500, 13000, 14500, 18000, 29000, 45000],
+    30:  [12500, 14000, 16000, 20000, 32000, 50000],
+    35:  [13500, 15500, 17500, 22000, 35000, 55000],
+    40:  [14500, 16500, 19000, 24000, 38000, 60000],
+    45:  [15500, 18000, 20500, 26000, 41000, 65000],
+    50:  [16500, 19000, 22000, 28000, 44000, 70000],
+    55:  [17500, 20500, 23500, 30000, 47000, 75000],
+    60:  [18500, 21500, 25000, 32000, 50000, 80000],
+    65:  [19500, 22500, 26500, 34000, 53000, 85000],
+    70:  [20500, 24000, 28000, 36000, 56000, 90000],
+    75:  [21500, 25000, 29500, 38000, 59000, 95000],
+    80:  [22500, 26500, 31000, 40000, 62000, 100000],
+    85:  [23500, 27500, 32500, 42000, 65000, 105000],
+    90:  [24500, 29000, 34000, 44000, 68000, 110000],
+    95:  [25500, 30000, 35500, 46000, 71000, 115000],
+    100: [26500, 31500, 37000, 48000, 74000, 120000]
+  },
+  // 100km超: 10km増ごとの加算額
+  overCharge: [2000, 2500, 3000, 4000, 6000, 10000]
+};
+
+// ===== 重機データベース =====
+const EQUIPMENT_DB = [
+  // コマツ ミニショベル
+  { name: 'PC01', maker: 'コマツ', weight: 0.3, type: 'ミニショベル' },
+  { name: 'PC09', maker: 'コマツ', weight: 0.9, type: 'ミニショベル' },
+  { name: 'PC15', maker: 'コマツ', weight: 1.6, type: 'ミニショベル' },
+  { name: 'PC20MR', maker: 'コマツ', weight: 2.1, type: 'ミニショベル' },
+  { name: 'PC30MR', maker: 'コマツ', weight: 3.0, type: 'ミニショベル' },
+  { name: 'PC35MR', maker: 'コマツ', weight: 3.5, type: 'ミニショベル' },
+  { name: 'PC40MR', maker: 'コマツ', weight: 4.3, type: 'ミニショベル' },
+  { name: 'PC45MR', maker: 'コマツ', weight: 4.5, type: 'ミニショベル' },
+  { name: 'PC55MR', maker: 'コマツ', weight: 5.3, type: '油圧ショベル' },
+  { name: 'PC78US', maker: 'コマツ', weight: 7.6, type: '油圧ショベル' },
+  { name: 'PC78UU', maker: 'コマツ', weight: 7.5, type: '油圧ショベル' },
+  { name: 'PC120', maker: 'コマツ', weight: 12.0, type: '油圧ショベル' },
+  { name: 'PC128US', maker: 'コマツ', weight: 12.8, type: '油圧ショベル' },
+  { name: 'PC138US', maker: 'コマツ', weight: 13.5, type: '油圧ショベル' },
+  { name: 'PC200', maker: 'コマツ', weight: 20.0, type: '油圧ショベル' },
+  { name: 'PC210', maker: 'コマツ', weight: 21.0, type: '油圧ショベル' },
+  { name: 'PC228US', maker: 'コマツ', weight: 22.5, type: '油圧ショベル' },
+  { name: 'PC300', maker: 'コマツ', weight: 30.0, type: '油圧ショベル' },
+  { name: 'PC350', maker: 'コマツ', weight: 35.0, type: '油圧ショベル' },
+  { name: 'PC400', maker: 'コマツ', weight: 40.0, type: '油圧ショベル' },
+  // コマツ ブルドーザー
+  { name: 'D21', maker: 'コマツ', weight: 3.8, type: 'ブルドーザー' },
+  { name: 'D31', maker: 'コマツ', weight: 6.5, type: 'ブルドーザー' },
+  { name: 'D37', maker: 'コマツ', weight: 8.0, type: 'ブルドーザー' },
+  { name: 'D39', maker: 'コマツ', weight: 8.5, type: 'ブルドーザー' },
+  { name: 'D61', maker: 'コマツ', weight: 16.0, type: 'ブルドーザー' },
+  { name: 'D65', maker: 'コマツ', weight: 20.0, type: 'ブルドーザー' },
+  { name: 'D85', maker: 'コマツ', weight: 26.0, type: 'ブルドーザー' },
+  // コマツ ホイールローダー
+  { name: 'WA30', maker: 'コマツ', weight: 2.8, type: 'ホイールローダー' },
+  { name: 'WA40', maker: 'コマツ', weight: 3.5, type: 'ホイールローダー' },
+  { name: 'WA50', maker: 'コマツ', weight: 4.0, type: 'ホイールローダー' },
+  { name: 'WA70', maker: 'コマツ', weight: 5.5, type: 'ホイールローダー' },
+  { name: 'WA100', maker: 'コマツ', weight: 7.5, type: 'ホイールローダー' },
+  { name: 'WA200', maker: 'コマツ', weight: 12.0, type: 'ホイールローダー' },
+  { name: 'WA300', maker: 'コマツ', weight: 17.5, type: 'ホイールローダー' },
+  { name: 'WA380', maker: 'コマツ', weight: 21.0, type: 'ホイールローダー' },
+  // 日立
+  { name: 'ZX10U', maker: '日立', weight: 1.1, type: 'ミニショベル' },
+  { name: 'ZX17U', maker: '日立', weight: 1.7, type: 'ミニショベル' },
+  { name: 'ZX20U', maker: '日立', weight: 2.0, type: 'ミニショベル' },
+  { name: 'ZX30U', maker: '日立', weight: 3.0, type: 'ミニショベル' },
+  { name: 'ZX35U', maker: '日立', weight: 3.5, type: 'ミニショベル' },
+  { name: 'ZX40U', maker: '日立', weight: 4.3, type: 'ミニショベル' },
+  { name: 'ZX50U', maker: '日立', weight: 5.0, type: '油圧ショベル' },
+  { name: 'ZX55UR', maker: '日立', weight: 5.4, type: '油圧ショベル' },
+  { name: 'ZX75US', maker: '日立', weight: 7.5, type: '油圧ショベル' },
+  { name: 'ZX75UR', maker: '日立', weight: 7.3, type: '油圧ショベル' },
+  { name: 'ZX120', maker: '日立', weight: 12.0, type: '油圧ショベル' },
+  { name: 'ZX135US', maker: '日立', weight: 13.5, type: '油圧ショベル' },
+  { name: 'ZX200', maker: '日立', weight: 20.0, type: '油圧ショベル' },
+  { name: 'ZX210', maker: '日立', weight: 21.0, type: '油圧ショベル' },
+  { name: 'ZX225US', maker: '日立', weight: 22.0, type: '油圧ショベル' },
+  { name: 'ZX330', maker: '日立', weight: 33.0, type: '油圧ショベル' },
+  { name: 'ZX350', maker: '日立', weight: 35.0, type: '油圧ショベル' },
+  // コベルコ
+  { name: 'SK17', maker: 'コベルコ', weight: 1.7, type: 'ミニショベル' },
+  { name: 'SK20SR', maker: 'コベルコ', weight: 2.1, type: 'ミニショベル' },
+  { name: 'SK28SR', maker: 'コベルコ', weight: 2.9, type: 'ミニショベル' },
+  { name: 'SK30SR', maker: 'コベルコ', weight: 3.0, type: 'ミニショベル' },
+  { name: 'SK35SR', maker: 'コベルコ', weight: 3.6, type: 'ミニショベル' },
+  { name: 'SK45SR', maker: 'コベルコ', weight: 4.6, type: '油圧ショベル' },
+  { name: 'SK55SR', maker: 'コベルコ', weight: 5.3, type: '油圧ショベル' },
+  { name: 'SK75SR', maker: 'コベルコ', weight: 7.5, type: '油圧ショベル' },
+  { name: 'SK75UR', maker: 'コベルコ', weight: 7.3, type: '油圧ショベル' },
+  { name: 'SK135SR', maker: 'コベルコ', weight: 13.5, type: '油圧ショベル' },
+  { name: 'SK200', maker: 'コベルコ', weight: 20.0, type: '油圧ショベル' },
+  { name: 'SK210', maker: 'コベルコ', weight: 21.0, type: '油圧ショベル' },
+  { name: 'SK235SR', maker: 'コベルコ', weight: 23.0, type: '油圧ショベル' },
+  { name: 'SK350', maker: 'コベルコ', weight: 35.0, type: '油圧ショベル' },
+  // CAT
+  { name: '301.7CR', maker: 'CAT', weight: 1.8, type: 'ミニショベル' },
+  { name: '303CR', maker: 'CAT', weight: 3.5, type: 'ミニショベル' },
+  { name: '305CR', maker: 'CAT', weight: 5.4, type: '油圧ショベル' },
+  { name: '308CR', maker: 'CAT', weight: 8.2, type: '油圧ショベル' },
+  { name: '311', maker: 'CAT', weight: 11.5, type: '油圧ショベル' },
+  { name: '312', maker: 'CAT', weight: 12.5, type: '油圧ショベル' },
+  { name: '313', maker: 'CAT', weight: 14.0, type: '油圧ショベル' },
+  { name: '320', maker: 'CAT', weight: 20.0, type: '油圧ショベル' },
+  { name: '323', maker: 'CAT', weight: 23.0, type: '油圧ショベル' },
+  { name: '330', maker: 'CAT', weight: 30.0, type: '油圧ショベル' },
+  { name: '336', maker: 'CAT', weight: 36.0, type: '油圧ショベル' },
+  { name: '349', maker: 'CAT', weight: 49.0, type: '油圧ショベル' },
+  { name: 'D3', maker: 'CAT', weight: 8.0, type: 'ブルドーザー' },
+  { name: 'D4', maker: 'CAT', weight: 10.0, type: 'ブルドーザー' },
+  { name: 'D5', maker: 'CAT', weight: 14.5, type: 'ブルドーザー' },
+  { name: 'D6', maker: 'CAT', weight: 20.0, type: 'ブルドーザー' },
+  { name: '903D', maker: 'CAT', weight: 3.5, type: 'ホイールローダー' },
+  { name: '910', maker: 'CAT', weight: 7.0, type: 'ホイールローダー' },
+  { name: '926M', maker: 'CAT', weight: 12.0, type: 'ホイールローダー' },
+  { name: '950M', maker: 'CAT', weight: 19.0, type: 'ホイールローダー' },
+  // クボタ
+  { name: 'U-17', maker: 'クボタ', weight: 1.7, type: 'ミニショベル' },
+  { name: 'U-20', maker: 'クボタ', weight: 2.0, type: 'ミニショベル' },
+  { name: 'U-27', maker: 'クボタ', weight: 2.7, type: 'ミニショベル' },
+  { name: 'U-30', maker: 'クボタ', weight: 3.0, type: 'ミニショベル' },
+  { name: 'U-40', maker: 'クボタ', weight: 4.2, type: 'ミニショベル' },
+  { name: 'U-50', maker: 'クボタ', weight: 5.0, type: '油圧ショベル' },
+  { name: 'U-55', maker: 'クボタ', weight: 5.5, type: '油圧ショベル' },
+  { name: 'KX080', maker: 'クボタ', weight: 8.0, type: '油圧ショベル' },
+  // ヤンマー
+  { name: 'ViO10', maker: 'ヤンマー', weight: 1.1, type: 'ミニショベル' },
+  { name: 'ViO17', maker: 'ヤンマー', weight: 1.7, type: 'ミニショベル' },
+  { name: 'ViO20', maker: 'ヤンマー', weight: 2.0, type: 'ミニショベル' },
+  { name: 'ViO30', maker: 'ヤンマー', weight: 3.0, type: 'ミニショベル' },
+  { name: 'ViO35', maker: 'ヤンマー', weight: 3.5, type: 'ミニショベル' },
+  { name: 'ViO40', maker: 'ヤンマー', weight: 4.3, type: 'ミニショベル' },
+  { name: 'ViO50', maker: 'ヤンマー', weight: 5.0, type: '油圧ショベル' },
+  { name: 'ViO55', maker: 'ヤンマー', weight: 5.5, type: '油圧ショベル' },
+  { name: 'ViO80', maker: 'ヤンマー', weight: 8.0, type: '油圧ショベル' },
+  { name: 'SV08', maker: 'ヤンマー', weight: 0.9, type: 'ミニショベル' },
+  { name: 'SV100', maker: 'ヤンマー', weight: 10.0, type: '油圧ショベル' },
+  // 住友
+  { name: 'SH75X', maker: '住友', weight: 7.5, type: '油圧ショベル' },
+  { name: 'SH120', maker: '住友', weight: 12.0, type: '油圧ショベル' },
+  { name: 'SH135X', maker: '住友', weight: 13.5, type: '油圧ショベル' },
+  { name: 'SH200', maker: '住友', weight: 20.0, type: '油圧ショベル' },
+  { name: 'SH250', maker: '住友', weight: 25.0, type: '油圧ショベル' },
+  { name: 'SH350', maker: '住友', weight: 35.0, type: '油圧ショベル' },
+  // タダノ クレーン
+  { name: 'GR-160N', maker: 'タダノ', weight: 16.0, type: 'ラフテレーンクレーン' },
+  { name: 'GR-250N', maker: 'タダノ', weight: 25.0, type: 'ラフテレーンクレーン' },
+  { name: 'GR-300N', maker: 'タダノ', weight: 30.0, type: 'ラフテレーンクレーン' },
+  // タイヤローラー・振動ローラー
+  { name: 'TW500', maker: '酒井', weight: 5.0, type: 'タイヤローラー' },
+  { name: 'TS160', maker: '酒井', weight: 4.0, type: 'タイヤローラー' },
+  { name: 'SV512', maker: '酒井', weight: 3.5, type: '振動ローラー' },
+  { name: 'SV520', maker: '酒井', weight: 5.0, type: '振動ローラー' },
+  { name: 'SW350', maker: '酒井', weight: 3.5, type: 'コンバインドローラー' },
+  { name: 'SW500', maker: '酒井', weight: 5.0, type: 'コンバインドローラー' },
+  // アスファルトフィニッシャー
+  { name: 'HA60W', maker: '住友', weight: 6.0, type: 'フィニッシャー' },
+  { name: 'HA90C', maker: '住友', weight: 9.0, type: 'フィニッシャー' },
+  // 高所作業車
+  { name: 'SJ12', maker: 'アイチ', weight: 1.5, type: '高所作業車' },
+  { name: 'SV04', maker: 'アイチ', weight: 2.0, type: '高所作業車' },
+  { name: 'SV08J', maker: 'アイチ', weight: 2.5, type: '高所作業車' },
+  { name: 'SH09A', maker: 'アイチ', weight: 3.0, type: '高所作業車' },
+  { name: 'SH12A', maker: 'アイチ', weight: 3.2, type: '高所作業車' },
+  { name: 'SH15A', maker: 'アイチ', weight: 5.0, type: '高所作業車' },
+  { name: 'SH21', maker: 'アイチ', weight: 7.5, type: '高所作業車' },
+  { name: 'SR12A', maker: 'アイチ', weight: 3.5, type: '高所作業車' },
+  { name: 'SR18A', maker: 'アイチ', weight: 6.5, type: '高所作業車' },
+  { name: 'SR21A', maker: 'アイチ', weight: 8.0, type: '高所作業車' },
+  { name: 'AT-100S', maker: 'タダノ', weight: 6.0, type: '高所作業車' },
+  { name: 'AT-120S', maker: 'タダノ', weight: 7.0, type: '高所作業車' },
+  { name: 'AT-150S', maker: 'タダノ', weight: 8.5, type: '高所作業車' },
+  { name: 'AT-170S', maker: 'タダノ', weight: 10.0, type: '高所作業車' },
+  { name: 'AT-200S', maker: 'タダノ', weight: 12.0, type: '高所作業車' },
+  { name: 'AT-220S', maker: 'タダノ', weight: 14.0, type: '高所作業車' },
+  { name: 'AT-270CG', maker: 'タダノ', weight: 18.0, type: '高所作業車' },
+  { name: 'NUL-09', maker: '日本リフト', weight: 1.2, type: '高所作業車' },
+  { name: 'NUL-12', maker: '日本リフト', weight: 1.5, type: '高所作業車' },
+  { name: 'AWP-30S', maker: 'ジニー', weight: 0.3, type: '高所作業車' },
+  { name: 'GS-1932', maker: 'ジニー', weight: 1.1, type: '高所作業車' },
+  { name: 'GS-2646', maker: 'ジニー', weight: 1.8, type: '高所作業車' },
+  { name: 'GS-3246', maker: 'ジニー', weight: 2.5, type: '高所作業車' },
+  { name: 'Z-34/22', maker: 'ジニー', weight: 5.5, type: '高所作業車' },
+  { name: 'Z-45/25', maker: 'ジニー', weight: 7.0, type: '高所作業車' },
+  // コンプレッサー
+  { name: 'PDS70S', maker: '北越', weight: 0.5, type: 'コンプレッサー' },
+  { name: 'PDS100S', maker: '北越', weight: 0.6, type: 'コンプレッサー' },
+  { name: 'PDS130S', maker: '北越', weight: 0.8, type: 'コンプレッサー' },
+  { name: 'PDS175S', maker: '北越', weight: 1.0, type: 'コンプレッサー' },
+  { name: 'PDS265S', maker: '北越', weight: 1.5, type: 'コンプレッサー' },
+  { name: 'PDS390S', maker: '北越', weight: 2.2, type: 'コンプレッサー' },
+  { name: 'PDS655S', maker: '北越', weight: 3.5, type: 'コンプレッサー' },
+  { name: 'PDS750S', maker: '北越', weight: 5.0, type: 'コンプレッサー' },
+  { name: 'PDSG100S', maker: 'デンヨー', weight: 0.6, type: 'コンプレッサー' },
+  { name: 'PDSG130S', maker: 'デンヨー', weight: 0.8, type: 'コンプレッサー' },
+  { name: 'PDSG210S', maker: 'デンヨー', weight: 1.2, type: 'コンプレッサー' },
+  { name: 'DPS-070SB2', maker: 'デンヨー', weight: 0.5, type: 'コンプレッサー' },
+  { name: 'DPS-130SB2', maker: 'デンヨー', weight: 0.8, type: 'コンプレッサー' },
+  // 発電機
+  { name: 'DCA-13ESK', maker: 'デンヨー', weight: 0.4, type: '発電機' },
+  { name: 'DCA-25ESK', maker: 'デンヨー', weight: 0.6, type: '発電機' },
+  { name: 'DCA-45ESK', maker: 'デンヨー', weight: 0.9, type: '発電機' },
+  { name: 'DCA-60ESK', maker: 'デンヨー', weight: 1.2, type: '発電機' },
+  { name: 'DCA-100ESK', maker: 'デンヨー', weight: 1.8, type: '発電機' },
+  { name: 'DCA-150ESK', maker: 'デンヨー', weight: 2.5, type: '発電機' },
+  { name: 'DCA-220ESK', maker: 'デンヨー', weight: 3.5, type: '発電機' },
+  { name: 'DCA-300ESK', maker: 'デンヨー', weight: 4.5, type: '発電機' },
+  { name: 'DCA-400ESK', maker: 'デンヨー', weight: 6.0, type: '発電機' },
+  { name: 'DCA-600ESK', maker: 'デンヨー', weight: 8.5, type: '発電機' },
+  { name: 'SDG25S', maker: '北越', weight: 0.7, type: '発電機' },
+  { name: 'SDG45S', maker: '北越', weight: 1.0, type: '発電機' },
+  { name: 'SDG60S', maker: '北越', weight: 1.3, type: '発電機' },
+  { name: 'SDG100S', maker: '北越', weight: 1.8, type: '発電機' },
+  { name: 'SDG150S', maker: '北越', weight: 2.5, type: '発電機' },
+  { name: 'SDG300S', maker: '北越', weight: 4.5, type: '発電機' },
+  { name: 'SDG400S', maker: '北越', weight: 6.0, type: '発電機' },
+  { name: 'Eu9i', maker: 'ホンダ', weight: 0.013, type: '発電機' },
+  { name: 'Eu16i', maker: 'ホンダ', weight: 0.02, type: '発電機' },
+  { name: 'EU26i', maker: 'ホンダ', weight: 0.03, type: '発電機' },
+  { name: 'EG25i', maker: 'ヤマハ', weight: 0.03, type: '発電機' },
+  { name: 'EF2500i', maker: 'ヤマハ', weight: 0.03, type: '発電機' },
+];
+
+// 重量からトン数区分を判定
+function weightToTon(weight) {
+  if (weight <= 3.2) return 4;
+  if (weight <= 6) return 6;
+  if (weight <= 10) return 10;
+  if (weight <= 20) return 20;
+  return 30;
+}
+
+// 重機検索
+function toKatakana(s) {
+  return s.replace(/[\u3041-\u3096]/g, function(c) {
+    return String.fromCharCode(c.charCodeAt(0) + 0x60);
+  });
+}
+
+function searchEquip(query) {
+  const resultsEl = document.getElementById('equipResults');
+  if (!query || query.length < 1) {
+    resultsEl.classList.remove('show');
+    return;
+  }
+  const q = query.toUpperCase();
+  const qKata = toKatakana(query);
+  const matches = EQUIPMENT_DB.filter(e =>
+    e.name.toUpperCase().includes(q) ||
+    e.maker.includes(query) ||
+    e.maker.includes(qKata) ||
+    e.type.includes(query) ||
+    e.type.includes(qKata)
+  ).slice(0, 10);
+
+  if (matches.length === 0) {
+    resultsEl.innerHTML = '<div style="padding:8px;font-size:13px;color:#999;">該当なし</div>';
+    resultsEl.classList.add('show');
+    return;
+  }
+
+  window._equipMatches = matches;
+  resultsEl.innerHTML = matches.map((e, i) =>
+    '<div class="equip-item" onclick="selectEquip(' + i + ')">' +
+      '<div><div class="equip-item-name">' + e.name + '</div>' +
+      '<div class="equip-item-detail">' + e.maker + ' / ' + e.type + '</div></div>' +
+      '<div class="equip-item-weight">' + e.weight + 't → ' + weightToTon(e.weight) + 't区分</div>' +
+    '</div>'
+  ).join('');
+  resultsEl.classList.add('show');
+}
+
+// 重機選択
+function selectEquip(idx) {
+  const e = window._equipMatches[idx];
+  const ton = weightToTon(e.weight);
+  const selectedEl = document.getElementById('equipSelected');
+  selectedEl.innerHTML = e.name + '（' + e.maker + '） ' + e.weight + 't → <b>' + ton + 't区分</b>' +
+    '<button class="clear-btn" onclick="clearEquip()">クリア</button>';
+  selectedEl.classList.add('show');
+  document.getElementById('equipResults').classList.remove('show');
+  document.getElementById('equipSearch').value = e.name;
+
+  // Auto-select tonnage
+  const tonBtn = document.querySelector('.ton-btn[data-ton="' + ton + '"]');
+  if (tonBtn) selectTon(tonBtn);
+}
+
+// 重量直接入力
+function applyWeight() {
+  const w = parseFloat(document.getElementById('weightInput').value);
+  if (!w || w <= 0) return;
+  const ton = weightToTon(w);
+  const selectedEl = document.getElementById('equipSelected');
+  selectedEl.innerHTML = '重量 ' + w + 't → <b>' + ton + 't区分</b>' +
+    '<button class="clear-btn" onclick="clearEquip()">クリア</button>';
+  selectedEl.classList.add('show');
+
+  const tonBtn = document.querySelector('.ton-btn[data-ton="' + ton + '"]');
+  if (tonBtn) selectTon(tonBtn);
+}
+
+// クリア
+function clearEquip() {
+  document.getElementById('equipSelected').classList.remove('show');
+  document.getElementById('equipSearch').value = '';
+  document.getElementById('weightInput').value = '';
+  document.getElementById('equipResults').classList.remove('show');
+}
+
+// ===== State =====
+let selectedTon = 20;
+let map = null;
+let directionsRenderer = null;
+
+// ===== Tonnage selector =====
+function selectTon(el) {
+  document.querySelectorAll('.ton-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  selectedTon = parseInt(el.dataset.ton);
+}
+
+// ===== Swap locations =====
+function swapLocations() {
+  const o = document.getElementById('origin');
+  const d = document.getElementById('destination');
+  const tmp = o.value;
+  o.value = d.value;
+  d.value = tmp;
+}
+
+// ===== Settings =====
+function toggleSettings() {
+  document.getElementById('settingsPanel').classList.toggle('show');
+}
+
+function saveApiKey() {
+  const key = document.getElementById('apiKeyInput').value.trim();
+  if (!key) return;
+  localStorage.setItem('gmaps_api_key', key);
+  loadGoogleMaps(key);
+  document.getElementById('settingsPanel').classList.remove('show');
+}
+
+// ===== Fare calculation =====
+function calcFare(distKm, ton) {
+  const tonIndex = FARE_TABLE.tonnages.indexOf(ton);
+  if (tonIndex === -1) return null;
+
+  // Round distance to nearest 5km bracket (ceiling)
+  let bracket = Math.ceil(distKm / 5) * 5;
+  if (bracket < 10) bracket = 10;
+
+  if (bracket <= 100) {
+    const fares = FARE_TABLE.fares[bracket];
+    if (fares) return { fare: fares[tonIndex], bracket: bracket, over: false };
+  }
+
+  // Over 100km
+  const baseFare = FARE_TABLE.fares[100][tonIndex];
+  const overKm = distKm - 100;
+  const overBrackets = Math.ceil(overKm / 10);
+  const overCharge = FARE_TABLE.overCharge[tonIndex];
+  const totalFare = baseFare + (overBrackets * overCharge);
+  return { fare: totalFare, bracket: 100 + (overBrackets * 10), over: true };
+}
+
+// ===== Show error =====
+function showError(msg) {
+  const el = document.getElementById('errorMsg');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 5000);
+}
+
+// ===== Calculate =====
+function calculate() {
+  const origin = document.getElementById('origin').value.trim();
+  const dest = document.getElementById('destination').value.trim();
+
+  if (!origin || !dest) {
+    showError('出発地と目的地を入力してください');
+    return;
+  }
+
+  if (typeof google === 'undefined') {
+    showError('Google Maps APIが読み込まれていません。設定からAPIキーを入力してください。');
+    return;
+  }
+
+  document.getElementById('loading').classList.add('show');
+  document.getElementById('resultCard').classList.remove('show');
+  document.getElementById('calcBtn').disabled = true;
+
+  const service = new google.maps.DistanceMatrixService();
+  service.getDistanceMatrix({
+    origins: [origin],
+    destinations: [dest],
+    travelMode: 'DRIVING',
+    unitSystem: google.maps.UnitSystem.METRIC
+  }, function(response, status) {
+    document.getElementById('loading').classList.remove('show');
+    document.getElementById('calcBtn').disabled = false;
+
+    if (status !== 'OK') {
+      showError('距離の計算に失敗しました: ' + status);
+      return;
+    }
+
+    const result = response.rows[0].elements[0];
+    if (result.status !== 'OK') {
+      showError('ルートが見つかりません');
+      return;
+    }
+
+    const distM = result.distance.value;
+    const distKm = Math.round(distM / 1000);
+    const fareDistKm = distKm + 5; // +5km for fare calculation
+    const fareResult = calcFare(fareDistKm, selectedTon);
+
+    // Show result
+    document.getElementById('resultDistance').textContent = distKm;
+    document.getElementById('resultFare').textContent = '\u00a5' + fareResult.fare.toLocaleString();
+    document.getElementById('resultDetail').textContent =
+      selectedTon + 't / ' + fareResult.bracket + 'km区分' +
+      (fareResult.over ? ' (100km超)' : '') +
+      ' / 所要時間: ' + result.duration.text;
+    document.getElementById('resultCard').classList.add('show');
+
+    // Show route on map
+    showRoute(origin, dest);
+  });
+}
+
+// ===== Show route on map =====
+function showRoute(origin, dest) {
+  if (typeof google === 'undefined') return;
+
+  const mapCard = document.getElementById('mapCard');
+  const mapEl = document.getElementById('map');
+  mapCard.style.display = 'block';
+  mapEl.classList.add('show');
+
+  if (!map) {
+    map = new google.maps.Map(mapEl, {
+      zoom: 8,
+      center: { lat: 35.15, lng: 138.65 },
+      disableDefaultUI: true,
+      zoomControl: true
+    });
+    directionsRenderer = new google.maps.DirectionsRenderer({
+      suppressMarkers: false,
+      polylineOptions: { strokeColor: '#1a73e8', strokeWeight: 4 }
+    });
+    directionsRenderer.setMap(map);
+  }
+
+  const directionsService = new google.maps.DirectionsService();
+  directionsService.route({
+    origin: origin,
+    destination: dest,
+    travelMode: 'DRIVING'
+  }, function(result, status) {
+    if (status === 'OK') {
+      directionsRenderer.setDirections(result);
+    }
+  });
+}
+
+// ===== Load Google Maps =====
+function loadGoogleMaps(apiKey) {
+  if (document.getElementById('gmaps-script')) {
+    document.getElementById('gmaps-script').remove();
+  }
+  const script = document.createElement('script');
+  script.id = 'gmaps-script';
+  script.src = 'https://maps.googleapis.com/maps/api/js?key=' + apiKey + '&libraries=places&callback=initAutocomplete';
+  script.async = true;
+  script.defer = true;
+  document.head.appendChild(script);
+}
+
+function initAutocomplete() {
+  const options = { componentRestrictions: { country: 'jp' } };
+  new google.maps.places.Autocomplete(document.getElementById('origin'), options);
+  new google.maps.places.Autocomplete(document.getElementById('destination'), options);
+}
+
+// ===== Init =====
+window.addEventListener('DOMContentLoaded', function() {
+  const savedKey = localStorage.getItem('gmaps_api_key');
+  if (savedKey) {
+    document.getElementById('apiKeyInput').value = savedKey;
+    loadGoogleMaps(savedKey);
+  } else {
+    document.getElementById('settingsPanel').classList.add('show');
+  }
+});
+</script>
+</body>
+</html>
